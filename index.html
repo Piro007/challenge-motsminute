@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Jeu de frappe Arcade V4 ⌨️🎮</title>
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+      background: #111;
+      color: #fff;
+      padding: 20px;
+      transition: background 0.2s;
+    }
+
+    #game-container {
+      max-width: 800px;
+      margin: auto;
+    }
+
+    #text {
+      background: #333;
+      padding: 20px;
+      border-radius: 10px;
+      margin: 20px auto;
+      width: 80%;
+      font-size: 18px;
+      line-height: 1.5;
+    }
+
+    textarea {
+      width: 80%;
+      height: 150px;
+      font-size: 18px;
+      margin-top: 10px;
+      padding: 15px;
+      border-radius: 10px;
+      resize: none;
+    }
+
+    button {
+      margin-top: 15px;
+      padding: 10px 20px;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    #result {
+      margin-top: 20px;
+      font-size: 20px;
+    }
+
+    #timer, #wpm {
+      font-weight: bold;
+    }
+
+    #leaderboard {
+      margin-top: 30px;
+      text-align: center;
+      font-size: 18px;
+      color: #0f0;
+    }
+
+    .correct {
+      color: #0f0;
+    }
+
+    .incorrect {
+      color: #f00;
+      text-decoration: underline;
+    }
+
+    .flash {
+      animation: flash-bg 0.3s;
+    }
+
+    @keyframes flash-bg {
+      0% { background: #111; }
+      50% { background: #2222ff; }
+      100% { background: #111; }
+    }
+
+  </style>
+</head>
+<body>
+
+<div id="game-container">
+  <h1>⌨️ Tape le plus vite possible!</h1>
+
+  <p>⏱ Temps: <span id="timer">0.00</span> sec | 🚀 WPM: <span id="wpm">0</span></p>
+
+  <div id="text"></div>
+
+  <textarea id="input" placeholder="Commence à taper ici..."></textarea><br>
+
+  <button onclick="newGame()">Nouvelle partie 🔄</button>
+
+  <div id="result"></div>
+
+  <div id="leaderboard">
+    <h2>🏆 Leaderboard</h2>
+    <ol id="scores"></ol>
+  </div>
+</div>
+
+<audio id="sound" src="https://freesound.org/data/previews/341/341695_3248244-lq.mp3"></audio>
+
+<script>
+const texts = [
+"Un pingouin a essayé de commander une pizza hawaïenne mais a oublié son portefeuille dans un igloo en feu pendant qu’un lama faisait du yoga sur une trottinette électrique en chantant du Céline Dion.",
+"Un hamster philosophe débat avec un grille-pain sur le sens de la vie pendant qu’un canard en costume fait du skateboard dans un supermarché rempli de bananes qui parlent anglais avec un accent français.",
+"Un ninja maladroit trébuche sur une licorne invisible pendant qu’un robot fait des crêpes en récitant des poèmes d’amour à une plante en plastique qui rêve de devenir une star de cinéma.",
+"Un chat programmeur a codé une application pour traduire les miaulements en blagues douteuses pendant qu’un cactus joue de la guitare dans un ascenseur rempli de zombies très polis.",
+"Un extraterrestre confond une baguette de pain avec une télécommande et change accidentellement la gravité pendant qu’un cheval danse le disco sur un toit en chantant faux mais avec passion."
+];
+
+let startTime = null;
+let currentText = "";
+let timerInterval = null;
+let leaderboard = JSON.parse(localStorage.getItem("leaderboard")) || [];
+
+function newGame() {
+  currentText = texts[Math.floor(Math.random() * texts.length)];
+  document.getElementById("text").innerHTML = currentText.split(" ").map(w => `<span>${w}</span>`).join(" ");
+  document.getElementById("input").value = "";
+  document.getElementById("result").innerText = "";
+  document.getElementById("timer").innerText = "0.00";
+  document.getElementById("wpm").innerText = "0";
+  startTime = null;
+  clearInterval(timerInterval);
+  document.body.classList.remove("flash");
+}
+
+document.getElementById("input").addEventListener("input", function() {
+  if (!startTime) {
+    startTime = new Date();
+    timerInterval = setInterval(updateTimerAndWPM, 50);
+  }
+  highlightWords();
+});
+
+document.getElementById("input").addEventListener("keydown", function(e) {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    endGame();
+  }
+});
+
+function updateTimerAndWPM() {
+  const now = new Date();
+  const elapsed = (now - startTime) / 1000;
+  document.getElementById("timer").innerText = elapsed.toFixed(2);
+
+  const typedWords = document.getElementById("input").value.trim().split(" ");
+  const correctWords = typedWords.filter((w, i) => w === currentText.split(" ")[i]).length;
+  const wpm = Math.round((correctWords / elapsed) * 60);
+  document.getElementById("wpm").innerText = wpm;
+
+  // Flash si > 40 WPM
+  if (wpm >= 40) {
+    document.body.classList.add("flash");
+  } else {
+    document.body.classList.remove("flash");
+  }
+}
+
+function highlightWords() {
+  const typedWords = document.getElementById("input").value.split(" ");
+  const spans = document.querySelectorAll("#text span");
+  spans.forEach((span, i) => {
+    if (!typedWords[i]) {
+      span.className = "";
+    } else if (typedWords[i] === span.textContent) {
+      span.className = "correct";
+    } else {
+      span.className = "incorrect";
+    }
+  });
+}
+
+function endGame() {
+  clearInterval(timerInterval);
+
+  const typedText = document.getElementById("input").value.trim();
+  const originalWords = currentText.split(" ");
+  const typedWords = typedText.split(" ");
+  let errors = 0;
+
+  for (let i = 0; i < originalWords.length; i++) {
+    if (typedWords[i] !== originalWords[i]) errors++;
+  }
+
+  const correctWords = originalWords.length - errors;
+  const elapsed = (new Date() - startTime) / 1000;
+  const wpm = Math.round((correctWords / elapsed) * 60);
+
+  document.getElementById("result").innerHTML =
+    `⏱ Temps: ${elapsed.toFixed(2)} sec<br>
+     ❌ Erreurs: ${errors}<br>
+     🚀 Vitesse: ${wpm} mots/min`;
+
+  // Jouer son si > 40 WPM
+  if (wpm > 40) document.getElementById("sound").play();
+
+  // Demande initiales si leaderboard
+  const initials = prompt("Bravo! Entrez vos initiales (3 lettres)").slice(0,3).toUpperCase();
+
+  leaderboard.push({initials, wpm});
+  leaderboard.sort((a,b) => b.wpm - a.wpm);
+  if (leaderboard.length > 3) leaderboard = leaderboard.slice(0,3);
+  localStorage.setItem("leaderboard", JSON.stringify(leaderboard));
+  displayLeaderboard();
+}
+
+function displayLeaderboard() {
+  const ol = document.getElementById("scores");
+  ol.innerHTML = "";
+  leaderboard.forEach(entry => {
+    const li = document.createElement("li");
+    li.textContent = `${entry.initials} - ${entry.wpm} WPM`;
+    ol.appendChild(li);
+  });
+}
+
+// Initial setup
+newGame();
+displayLeaderboard();
+</script>
+
+</body>
+</html>
